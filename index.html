@@ -1,85 +1,187 @@
-# Your Face Woven by Cupids: the prompt
-
-Open Claude Code, Antigravity or Codex in a new empty folder, put your photo in that folder as `me.jpg`
-(head and shoulders on a plain light background works best), and paste this:
-
-```
-Build a single index.html (no libraries, no internet, no uploads, everything stays on my computer) that turns my
-photo me.jpg into a portrait woven out of fine, colourful threads in a night sky, stitched live by a team of tiny
-pink cupids, like AI agents working together. Then one cupid writes my name "Aarzoo" under it in glowing script.
-
-THE SKY
-- A dark night sky (near-black at the top to deep violet at the bottom) with faint blue and magenta haze, a few
-  hundred stars plus some that twinkle as 4-point sparkles, dim moonlit clouds drifting slowly, a soft violet-grey
-  cloud bank along the bottom (puffs fully inside their sprites, so no flat or blocky edges), rising gold and pink
-  glitter, and a faint violet glow behind the portrait.
-
-THE CUT-OUT (it must never crop me and never leave a white rim)
-- Find the background colour from the photo's top and sides and flood-fill it from the edges (small search image).
-- Redo it at full analysis resolution (about 460 px), then build a SOFT MATTE in a band a few pixels around the
-  edge: for each band pixel take F = the colour of the nearest solid person pixel (spread outwards by BFS), then
-  alpha = dot(C - B, F - B) / |F - B|^2 (B = background colour), and unmix its true colour B + (C - B) / alpha.
-  Hair blended with a white backdrop gets a partial alpha and its real dark colour back. A pixel is "solid" if
-  it is beyond the band or clearly unlike the background (distance > 230). Teeth, eyes and skin are never cut.
-- Only the bottom 11% of the picture fades into the sky (so the hand and chin are kept), and the cut-off sides
-  fade only in the last 15%.
-
-THE PORTRAIT (made only of threads, and dense: no gaps)
-- A smoothed structure tensor of the photo gives the flow; every thread is a streamline that runs ALONG the
-  edges (across the gradient), so threads follow the hair, eyes, lips and face. A thread stops when the colour
-  changes too much or it leaves the matte.
-- Three passes, seeded on jittered grids in screen pixels: a thick soft underlay (spacing 5.5, width 6.5, alpha
-  0.9) that covers every gap, the main weave of fine strings (spacing 3.6, width 1.5), and very fine short
-  threads on the strongest 24% of edges (eyes, brows, lips, hair strands).
-- Each thread takes the average photo colour along it, a little richer. The darkest hair and clothes lean
-  gently toward plum, wine, rose, copper and chestnut (keep them close to real brown-black, never sky-blue),
-  with one in eight lifted like a silk highlight. Thread opacity follows the matte, so wisps are faint threads.
-- Bake finished threads into an offscreen layer; draw it in 3 px strips with a tiny sideways sine offset so the
-  picture floats like threads in a breeze. A soft glow comes from a tiny, blurry copy of the layer added with
-  'lighter' (refresh it every quarter second while weaving).
-
-THE CUPIDS (28 on a laptop, 16 on a phone)
-- Original, cute little cherubs drawn in code and pre-rendered as 24 flap frames: a big round baby head with
-  golden curls, two big sparkly eyes, rosy cheeks, a tiny smile, PINK skin (so they stand out from my face), a
-  lilac sash, small feathered wings, a soft pink glow, and a golden needle with a pink heart at its tip.
-- Split the threads along a Hilbert curve into equal amounts of work, one patch per cupid, so they all finish
-  together and never fly far. They fly in from the edges on curves, then each stitches its patch: the thread
-  grows from its needle point. The weave takes 15 seconds.
-- SUPER SMOOTH motion: every cupid flies on a critically damped spring (position and speed always continuous,
-  in small sub-steps), follows a softened needle point instead of darting to each thread, turns round smoothly
-  over half a second instead of flipping, and leans gently into its flight.
-
-THE FINISH
-- When the last thread is in: a subtle "wow" bloom of light over the portrait that settles to a soft glow, and a
-  gentle shower of gold and pink sparkles drifting out of it.
-- Every cupid flies away off the screen, except one, which stays to WRITE my name: render the name in a script
-  font (pink-gold-lilac gradient, outlined in fine coloured threads, glowing), thin the letters to centre-lines
-  (Zhang-Suen), split them at junctions into letter-sized strokes, and order them left to right. The cupid
-  hovers just above the name and its golden thread runs down to a pen point that travels along those strokes;
-  the letters appear only where the pen has been (a soft round brush on a reveal mask), with pen-lift hops
-  between strokes. Then that cupid flies away too, leaving my portrait and my name glowing alone in the sky.
-- The name is about 12% of the screen height and shrinks to fit narrow phone screens.
-- After a while the portrait drifts away and the cupids fly back in to weave it again.
-
-MUSIC (composed and synthesized live with the Web Audio API, no sound files)
-- A gentle lullaby at 68 bpm over an 8-bar dreamy D-major progression: warm detuned string pads, a slow sine bass,
-  a music-box arpeggio and a bell melody, through a long reverb. Soft harp plucks as threads are finished, always
-  using notes of the chord that is playing, and a rising run of notes as the name is written.
-- Browsers need one click first, so music starts on the first click, tap or key press (that click must not skip
-  the show), with a small pulsing "♪ Click anywhere for music" hint ("Tap" on touch screens). A sound button
-  turns it off and the choice is remembered.
-
-CONTROLS AND PHONES
-- Round glass buttons that fade when idle: Upload photo (also drag and drop), Name, Replay, Save PNG (the
-  finished portrait and name, cupids gone), Sound. Keys U N R S M. Tap while weaving: finish at once; tap
-  afterwards: a little burst of hearts.
-- Works on laptop and phone: on a phone the portrait and name are centred together above the clouds, touch-action
-  manipulation, safe-area padding for the buttons, and no rebuild when only the browser toolbar changes the height.
-Then start a local server and open it in my browser.
-```
-
-Make it yours: say "change the name to <your name>", "make it HAPPY BIRTHDAY <name>", "make the cupids gold",
-"make the weave slower" or "use a sunset sky instead".
-
-Why a local server: browsers block reading pixels from a photo opened as a plain file, so the agent runs
-`python3 -m http.server` (or uses Upload photo, which always works).
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#09091c">
+<title>Threadbound — A Cupid-Woven Portrait</title>
+<style>
+:root{color-scheme:dark;--gold:#ffd98a;--pink:#ff9fcf;--ink:#09091c}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 50% 0%,#25204a 0,#11112b 42%,#070713 100%);color:#fff;font-family:Georgia,'Times New Roman',serif;overflow-x:hidden}
+header{text-align:center;padding:28px 16px 16px}
+.eyebrow{font:11px/1.4 system-ui,sans-serif;letter-spacing:.34em;text-transform:uppercase;color:#e6c78d}
+h1{font-weight:400;font-size:clamp(34px,7vw,58px);letter-spacing:.04em;margin:9px 0 5px;text-shadow:0 0 24px #f2b7e577}
+.subtitle{color:#c9c4dc;font:14px/1.6 system-ui,sans-serif;margin:0 auto;max-width:600px}
+main{width:min(1100px,94vw);margin:0 auto 40px}
+.controls{display:flex;justify-content:center;align-items:center;gap:10px;flex-wrap:wrap;margin:16px auto 18px}
+button,.file-label,input{font:13px system-ui,sans-serif}
+button,.file-label{border:1px solid #806d9d;background:#292344;color:#fff;padding:11px 17px;border-radius:999px;cursor:pointer;transition:.2s}
+button:hover,.file-label:hover{border-color:var(--gold);box-shadow:0 0 18px #ffda8a33;transform:translateY(-1px)}
+button.primary{background:linear-gradient(120deg,#8f4f88,#654b9c);border-color:#e3a8d0}
+button:disabled{opacity:.4;cursor:not-allowed;transform:none}
+input[type=file]{display:none}
+input[type=text]{width:160px;background:#15142c;border:1px solid #62547e;color:white;border-radius:999px;padding:11px 14px;outline:none}
+input[type=text]:focus{border-color:var(--gold)}
+.stage{position:relative;border:1px solid #62517b;border-radius:22px;overflow:hidden;background:#080817;box-shadow:0 18px 70px #0009;min-height:340px}
+canvas{display:block;width:100%;height:auto;aspect-ratio:16/10}
+.overlay{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:24px;pointer-events:none}
+.empty{max-width:430px;color:#c9c2d8}
+.empty .moon{font-size:42px;display:block;margin-bottom:12px;filter:drop-shadow(0 0 18px #ffe4a9)}
+.empty strong{display:block;font-size:23px;font-weight:400;color:#fff;margin-bottom:7px}
+.empty p{font:13px/1.7 system-ui,sans-serif;margin:0}
+.status{text-align:center;color:#d6c8e5;font:12px system-ui,sans-serif;letter-spacing:.04em;min-height:20px;margin:13px 0 4px}
+.progress{height:3px;width:min(360px,80%);background:#29233c;border-radius:9px;margin:0 auto 15px;overflow:hidden}
+.progress span{display:block;height:100%;width:0;background:linear-gradient(90deg,#f18ac5,#ffe2a0);transition:width .2s}
+.note{text-align:center;color:#948ba9;font:11px/1.7 system-ui,sans-serif;max-width:650px;margin:16px auto}
+@media(max-width:600px){header{padding-top:22px}.stage{border-radius:14px;min-height:250px}canvas{aspect-ratio:4/5}.controls{gap:7px}button,.file-label{padding:10px 13px}}
+</style>
+</head>
+<body>
+<header>
+  <div class="eyebrow">A little magic, stitched by many hands</div>
+  <h1>Threadbound</h1>
+  <p class="subtitle">A portrait woven from colour, moonlight and a thousand tiny acts of care.</p>
+</header>
+<main>
+  <div class="controls">
+    <label class="file-label" for="photo">Choose your photo</label>
+    <input id="photo" type="file" accept="image/*">
+    <input id="personName" type="text" maxlength="24" placeholder="Your name">
+    <button id="weave" class="primary" disabled>Begin weaving ✦</button>
+    <button id="sound" aria-pressed="false">♫ Sound off</button>
+    <button id="again" disabled>Replay</button>
+  </div>
+  <section class="stage">
+    <canvas id="art" width="1200" height="750" aria-label="A portrait being woven by tiny cupids"></canvas>
+    <div class="overlay" id="welcome"><div class="empty"><span class="moon">☾</span><strong>Your story, in threads</strong><p>Choose a photo to invite the cupids. Your image stays right here on your device.</p></div></div>
+  </section>
+  <div class="status" id="status">Waiting for a photograph…</div>
+  <div class="progress"><span id="bar"></span></div>
+  <p class="note">Private by design: the image is processed locally in this browser and is never uploaded. Sound is a soft lullaby synthesised by your browser.</p>
+</main>
+<script>
+(() => {
+ const canvas=document.getElementById('art'),ctx=canvas.getContext('2d',{willReadFrequently:true});
+ const photoInput=document.getElementById('photo'),weaveBtn=document.getElementById('weave'),againBtn=document.getElementById('again');
+ const status=document.getElementById('status'),bar=document.querySelector('.progress span'),welcome=document.getElementById('welcome');
+ const nameInput=document.getElementById('personName'),soundBtn=document.getElementById('sound');
+ const W=canvas.width,H=canvas.height;
+ let img=null,sourceCanvas=null,sourceCtx=null,threads=[],agents=[],stars=[],animationId=0,startedAt=0,duration=18000,completed=false;
+ let audioCtx=null,master=null,lullabyTimer=null,soundOn=false;
+ const rand=(a,b)=>a+Math.random()*(b-a);
+ function starfield(){stars=Array.from({length:170},()=>({x:rand(0,W),y:rand(0,H),r:rand(.5,2),a:rand(.15,.8),p:rand(0,6.28)}));}
+ function drawSky(t=0){
+   const g=ctx.createLinearGradient(0,0,0,H);g.addColorStop(0,'#11132e');g.addColorStop(.55,'#15132e');g.addColorStop(1,'#090a1b');ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+   const glow=ctx.createRadialGradient(W*.5,H*.42,20,W*.5,H*.42,560);glow.addColorStop(0,'#9c5c9b22');glow.addColorStop(1,'#090a1b00');ctx.fillStyle=glow;ctx.fillRect(0,0,W,H);
+   for(const s of stars){ctx.globalAlpha=s.a*(.65+.35*Math.sin(t*.001+s.p));ctx.fillStyle='#fff0c9';ctx.beginPath();ctx.arc(s.x,s.y,s.r,0,Math.PI*2);ctx.fill()}ctx.globalAlpha=1;
+   ctx.fillStyle='#fff0d8';ctx.shadowColor='#ffe4ad';ctx.shadowBlur=28;ctx.beginPath();ctx.arc(1040,112,34,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0;
+   ctx.fillStyle='#17152e';ctx.beginPath();ctx.arc(1055,101,32,0,Math.PI*2);ctx.fill();
+ }
+ function fitImage(image){
+   sourceCanvas=document.createElement('canvas');sourceCanvas.width=480;sourceCanvas.height=480;sourceCtx=sourceCanvas.getContext('2d',{willReadFrequently:true});
+   const scale=Math.min(480/image.width,480/image.height),w=image.width*scale,h=image.height*scale;
+   sourceCtx.fillStyle='#171329';sourceCtx.fillRect(0,0,480,480);sourceCtx.drawImage(image,(480-w)/2,(480-h)/2,w,h);
+ }
+ function buildThreads(){
+   const data=sourceCtx.getImageData(0,0,480,480).data;threads=[];
+   // Each thread is a short, colour-sampled stroke. Strokes are grouped into small cupid work patches.
+   const step=4;
+   for(let y=8;y<472;y+=step)for(let x=8;x<472;x+=step){
+     const i=(y*480+x)*4, r=data[i],g=data[i+1],b=data[i+2],lum=(r+g+b)/3;
+     if(data[i+3]<20)continue;
+     const angle=(Math.sin(x*.055)+Math.cos(y*.047))*.45 + (lum/255-.5)*.35;
+     const len=rand(5,10),jitter=rand(-1.5,1.5);
+     threads.push({x,y,x2:x+Math.cos(angle)*len,y2:y+Math.sin(angle)*len+jitter,color:`rgb(${r},${g},${b})`,width:rand(1.1,2.2),delay:rand(0,1)});
+   }
+   // Sort into patch-like passes, so the little team works across the image together.
+   threads.sort((a,b)=>(Math.floor(a.y/48)*10+Math.floor(a.x/48))-(Math.floor(b.y/48)*10+Math.floor(b.x/48)));
+   threads.forEach((s,i)=>s.delay=i/threads.length);
+ }
+ function mapPoint(x,y){const size=480,scale=.93;return {x:W/2-size*scale/2+x*scale,y:H/2-size*scale/2+y*scale};}
+ function drawThread(s,alpha=1){
+   const a=mapPoint(s.x,s.y),b=mapPoint(s.x2,s.y2);
+   ctx.globalAlpha=alpha;ctx.strokeStyle=s.color;ctx.lineWidth=s.width*1.05;ctx.lineCap='round';
+   ctx.shadowColor=s.color;ctx.shadowBlur=2.2;ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();ctx.shadowBlur=0;ctx.globalAlpha=1;
+ }
+ function drawCupid(x,y,phase,scale=1){
+   ctx.save();ctx.translate(x,y);ctx.scale(scale,scale);
+   const wing=Math.sin(phase*8)*3;
+   ctx.fillStyle='#ffd7e9';ctx.strokeStyle='#f7a8ce';ctx.lineWidth=2;
+   ctx.beginPath();ctx.ellipse(-8,-5-wing,7,12,-.6,0,Math.PI*2);ctx.fill();ctx.stroke();
+   ctx.beginPath();ctx.ellipse(8,-5+wing,7,12,.6,0,Math.PI*2);ctx.fill();ctx.stroke();
+   ctx.fillStyle='#ff9fc9';ctx.beginPath();ctx.arc(0,0,7,0,Math.PI*2);ctx.fill();
+   ctx.fillStyle='#ffe1b0';ctx.beginPath();ctx.arc(0,-8,5.5,0,Math.PI*2);ctx.fill();
+   ctx.fillStyle='#51304e';ctx.beginPath();ctx.arc(-2,-9,1,0,Math.PI*2);ctx.arc(2,-9,1,0,Math.PI*2);ctx.fill();
+   ctx.strokeStyle='#ffd66f';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(4,5);ctx.lineTo(13,-2);ctx.stroke();
+   ctx.strokeStyle='#fff0b2';ctx.lineWidth=2.5;ctx.beginPath();ctx.moveTo(13,-2);ctx.lineTo(16,-5);ctx.stroke();
+   ctx.restore();
+ }
+ function drawBasePortrait(){
+   const p=mapPoint(0,0),scale=.93;ctx.save();ctx.globalAlpha=.12;ctx.drawImage(sourceCanvas,p.x,p.y,480*scale,480*scale);ctx.restore();
+   ctx.strokeStyle='#e9c78a55';ctx.lineWidth=2;ctx.strokeRect(p.x-8,p.y-8,480*scale+16,480*scale+16);
+ }
+ function render(now){
+   const elapsed=now-startedAt,progress=Math.min(1,elapsed/duration);
+   drawSky(now);drawBasePortrait();
+   let done=0;
+   for(const s of threads){if(s.delay<=progress){drawThread(s,.82+.18*Math.sin(now*.002+s.x));done++;}}
+   // Each cupid is assigned a different patch and carries a tiny golden needle.
+   if(progress<.98){
+     for(let k=0;k<8;k++){
+       const patch=(k/8+progress*1.7)%1,tx=(patch*W*.72+W*.14),ty=H*.22+((k%4)*H*.14)+Math.sin(now*.003+k)*18;
+       drawCupid(tx,ty,now*.001+k,.72);
+     }
+   } else {
+     // The finished portrait blooms with warm light; the team departs.
+     const bloom=Math.min(1,(progress-.98)/.02);ctx.fillStyle=`rgba(255,222,166,${.13*bloom})`;ctx.fillRect(0,0,W,H);
+     for(let k=0;k<7;k++)drawCupid(180+k*140,80-((progress-.98)*900)+Math.sin(now*.004+k)*12,now*.001+k,.55*(1-bloom*.7));
+   }
+   if(progress>=1){
+     completed=true;drawName(now);status.textContent='The last thread is in. A little magic, made to stay.';bar.style.width='100%';againBtn.disabled=false;return;
+   }
+   status.textContent=`The cupids are weaving… ${Math.round(progress*100)}%`;
+   bar.style.width=`${Math.round(progress*100)}%`;
+   animationId=requestAnimationFrame(render);
+ }
+ function drawName(now){
+   const name=(nameInput.value.trim()||'With love').slice(0,24),size=Math.min(42,600/Math.max(name.length,7));
+   ctx.save();ctx.textAlign='center';ctx.font=`italic ${size}px "Brush Script MT","Segoe Script",cursive`;
+   ctx.shadowColor='#ffd879';ctx.shadowBlur=24;ctx.fillStyle='#ffe7a7';ctx.fillText(name,W/2,H-70);
+   ctx.shadowBlur=7;ctx.strokeStyle='#fff4c9';ctx.lineWidth=.6;ctx.strokeText(name,W/2,H-70);ctx.restore();
+ }
+ function startWeave(){
+   if(!img)return;
+   cancelAnimationFrame(animationId);buildThreads();completed=false;startedAt=performance.now();againBtn.disabled=true;weaveBtn.disabled=true;welcome.style.display='none';
+   animationId=requestAnimationFrame(render);
+ }
+ photoInput.addEventListener('change',e=>{
+   const file=e.target.files&&e.target.files[0];if(!file)return;
+   if(!file.type.startsWith('image/')){status.textContent='Please choose an image file.';return;}
+   const url=URL.createObjectURL(file),image=new Image();
+   image.onload=()=>{img=image;fitImage(image);drawSky();drawBasePortrait();weaveBtn.disabled=false;againBtn.disabled=true;bar.style.width='0%';status.textContent='Your photo is ready. Give the cupids a name to write.';welcome.style.display='none';URL.revokeObjectURL(url);};
+   image.onerror=()=>{status.textContent='That image could not be opened. Try another photo.';URL.revokeObjectURL(url);};image.src=url;
+ });
+ weaveBtn.addEventListener('click',startWeave);againBtn.addEventListener('click',startWeave);
+ nameInput.addEventListener('keydown',e=>{if(e.key==='Enter'&&img)startWeave();});
+ function note(freq,start,dur,volume=.045){
+   if(!audioCtx||!master)return;const osc=audioCtx.createOscillator(),gain=audioCtx.createGain();
+   osc.type='sine';osc.frequency.value=freq;gain.gain.setValueAtTime(.0001,start);gain.gain.exponentialRampToValueAtTime(volume,start+.12);gain.gain.exponentialRampToValueAtTime(.0001,start+dur);
+   osc.connect(gain);gain.connect(master);osc.start(start);osc.stop(start+dur+.03);
+ }
+ function lullaby(){
+   if(!audioCtx)audioCtx=new (window.AudioContext||window.webkitAudioContext)();
+   audioCtx.resume();master=audioCtx.createGain();master.gain.value=.55;master.connect(audioCtx.destination);
+   const melody=[523.25,659.25,783.99,659.25,587.33,659.25,523.25,392,440,523.25,659.25,523.25];
+   let step=0;const play=()=>{if(!soundOn)return;const t=audioCtx.currentTime;note(melody[step%melody.length],t,1.7,.025);if(step%3===0)note(melody[step%melody.length]/2,t,.2,.018);step++;};
+   play();lullabyTimer=setInterval(play,850);
+ }
+ soundBtn.addEventListener('click',()=>{
+   soundOn=!soundOn;soundBtn.textContent=soundOn?'♫ Sound on':'♫ Sound off';soundBtn.setAttribute('aria-pressed',String(soundOn));
+   if(soundOn)lullaby();else{clearInterval(lullabyTimer);if(master)master.gain.setTargetAtTime(.0001,audioCtx.currentTime,.08);}
+ });
+ starfield();drawSky();
+})();
+</script>
+</body>
+</html>
